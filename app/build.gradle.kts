@@ -1,7 +1,7 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -10,10 +10,13 @@ android {
 
     defaultConfig {
         applicationId = "com.slotwise.fieldhud"
-        minSdk = 26
+        minSdk = 35
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters.add("arm64-v8a") }
     }
 
     buildTypes {
@@ -27,12 +30,12 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
 
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = "11"
     }
 
     buildFeatures {
@@ -47,21 +50,31 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
 
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
+    implementation(platform(libs.spatial.bom))
+    implementation(libs.spatial.core)
+    implementation(libs.spatial.ui.platform)
+    implementation(libs.spatial.ui.foundation)
+    implementation(libs.spatial.ui.design)
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.appcompat)
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
+}
+
+// Same Compose module exclusions as the official PICO Spatial SDK planar template:
+// PICO's Spatial UI artifacts provide the modified Compose UI/foundation modules.
+configurations.all {
+    resolutionStrategy {
+        exclude("androidx.compose.ui", "ui")
+        exclude("androidx.compose.ui", "ui-graphics")
+        exclude("androidx.compose.ui", "ui-text")
+        exclude("androidx.compose.foundation", "foundation")
+    }
 }

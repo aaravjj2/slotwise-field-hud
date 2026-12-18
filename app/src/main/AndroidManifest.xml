@@ -1,23 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
+        android:name=".platform.SpatialApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_spatial_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_spatial_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SlotwiseFieldHud">
+        android:theme="@style/Theme.SlotwiseFieldHUDTheme"
+        tools:targetApi="35">
+
         <activity
-            android:name=".MainActivity"
-            android:exported="true">
+            android:name=".platform.LaunchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SlotwiseFieldHUDTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Planar DefaultWindowContainer configuration -->
+
+            <!-- The unique name/id of the WindowContainer -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.id"
+                android:value="SlotwiseFieldHud" />
+
+            <!-- Form/style of the WindowContainer
+                "0": Form.Automatic (Planar)
+                "1": Form.Planar
+                "2": Form.Volumetric
+            -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.style"
+                android:value="1" />
+
+            <!-- Default size of the WindowContainer, "width x height" in dp -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.defaultsize"
+                android:value="1280x720" />
+
+            <!-- Unit of the default size: dp or meters -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.defaultsize.unit"
+                android:value="dp" />
+
+            <!-- Resize type of the WindowContainer
+                "0": Automatic (ContentMinSize)
+                "1": ContentMinSize
+                "2": ContentSize, bounded by the content's min and max window constraints
+            -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.resizetype"
+                android:value="2" />
+
+            <!-- Resize restriction: "0" freely resizable, "1" uniformly resizable -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.resizerestriction"
+                android:value="0" />
+
+            <!-- Scale type: "1" WorldScale.Dynamic, "2" WorldScale.Fixed -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.worldscaletype"
+                android:value="1" />
+
+            <!-- Caption bar: "0" always visible, "1" automatic hide -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.captionbar"
+                android:value="0" />
+
+            <!-- Material background: "0" disabled, "1" Material.Regular -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.materialbackground"
+                android:value="1" />
         </activity>
+
+        <meta-data
+            android:name="icon.3d.list"
+            android:resource="@array/icon_3d_list" />
+        <meta-data
+            android:name="icon.sdf.list"
+            android:resource="@array/icon_sdf_list" />
     </application>
 
 </manifest>

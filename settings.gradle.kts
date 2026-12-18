@@ -9,6 +9,9 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
+        maven {
+            url = uri("https://artifact.bytedance.com/repository/Volcengine")
+        }
     }
 }
 
@@ -17,8 +20,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven {
+            url = uri("https://artifact.bytedance.com/repository/Volcengine")
+        }
     }
 }
 
-rootProject.name = "SlotwiseFieldHud"
+rootProject.name = "SlotwiseFieldHUD"
 include(":app")

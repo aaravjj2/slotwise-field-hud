@@ -1,8 +1,37 @@
 # Slotwise Field HUD
 
-An offline-first Android companion prototype for commercial HVAC field technicians, built in Kotlin and Jetpack Compose for the PICO Space Program hackathon (Track A).
+An offline-first spatial field HUD for commercial HVAC technicians, built in Kotlin with Jetpack Compose and the PICO Spatial SDK 6.3.4 for the PICO Space Program hackathon (Track A · Android / Kotlin).
 
-The app is a single-screen, dark, high-contrast field HUD. It runs entirely on-device with a synthetic Tuesday shift of six commercial HVAC work orders. There is no backend, no network permission, no cloud sync, no account, and no LLM integration.
+The Slotwise Field HUD Compose interface runs inside a PICO Spatial SDK planar `WindowContainer`, with a compact SLA status panel in a `Subwindow` beside the main window. All data is synthetic and processed on-device. There is no backend, no network permission, no cloud sync, no account, and no LLM integration.
+
+## PICO Spatial SDK integration
+
+The PICO parts of this project were scaffolded with PICO CLI 1.0.0 using the official `planar` Spatial SDK template (`SlotwiseFieldHUD`, package `com.slotwise.fieldhud`):
+
+```bash
+pico-cli project create --dir <tmp_dir> --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar
+```
+
+The template was created with PICO Spatial SDK 6.3.4. Its Gradle configuration, dependencies, manifest declarations, theme, spatial entry point, and 3D/SDF icon metadata were merged into this project. The template's launcher and 3D/SDF icon art was replaced with app-specific vector drawables in the HUD palette:
+
+- **PICO Spatial SDK 6.3.4**: `com.pico.spatial:bom:6.3.4` from the official PICO Maven repository (`https://artifact.bytedance.com/repository/Volcengine`). The app uses `com.pico.spatial.core:core`, `com.pico.spatial.ui:platform`, `com.pico.spatial.ui:foundation`, and `com.pico.spatial.ui:design`. As in the official template, the standard `androidx.compose.ui:ui`, `ui-graphics`, `ui-text`, and `androidx.compose.foundation:foundation` modules are excluded because PICO's Spatial UI artifacts provide the modified Compose UI/foundation modules (`com.pico.spatial.ui:ui-android:2.2.3`, `com.pico.spatial.ui.foundation:foundation-android:2.2.3`). `androidx.compose.material3:material3:1.4.0` is still used for the existing HUD UI.
+- **Toolchain**: Android Gradle Plugin 8.13.2, Kotlin 2.1.20, Gradle 8.13 distribution via the wrapper, compileSdk/targetSdk 35, minSdk 35 (PICO OS 6), JVM target 11, `arm64-v8a` ABI filter.
+- **Spatial entry point**:
+  - `platform/SpatialApplication.kt` extends `Application` and calls `launch(::mainApp)` in `onCreate()`.
+  - `Main.kt` declares `mainApp(scope: SpatialAppScope)` with `DefaultWindowContainer { PicoTheme { SlotwiseTheme { ... } } }`. The HUD content is constrained with `Modifier.windowConstraints(minWidth = 960.dp, minHeight = 600.dp)`.
+  - `platform/LaunchActivity.kt` extends `SpatialLaunchActivity` and is the launcher activity.
+- **Planar window manifest declarations** on `.platform.LaunchActivity`:
+  - `pico.spatial.windowcontainer.id` = `SlotwiseFieldHud`
+  - `pico.spatial.windowcontainer.style` = `1` (Planar)
+  - `pico.spatial.windowcontainer.defaultsize` = `1280x720`, unit `dp`
+  - `pico.spatial.windowcontainer.resizetype` = `2` (ContentSize, bounded by the Compose window constraints)
+  - `pico.spatial.windowcontainer.resizerestriction` = `0` (freely resizable)
+  - `pico.spatial.windowcontainer.worldscaletype` = `1` (Dynamic)
+  - `pico.spatial.windowcontainer.captionbar` = `0` (always visible)
+  - `pico.spatial.windowcontainer.materialbackground` = `1` (enabled)
+- **Floating compact SLA panel**: `ui/SlaStatusPanel.kt` is hosted in `Subwindow(placement = SubwindowPlacement.Right)` inside the planar window's Compose content. The subwindow and the main HUD share one `FieldHudViewModel`, so the panel updates live. It shows the UTC shift clock, P1 / safety hold / van ready counts, the next SLA deadline, the selected job's gate state, the urgency-ordered on-deck jobs, and missing van stock.
+- **Spatial app resources**: adaptive launcher icon `mipmap-anydpi-v26/ic_spatial_launcher.xml` with vector foreground and monochrome layers, vector `icon_3d_layer_*` / `icon_3d_sdf_*` drawables registered through `values/drawables_3d.xml` and the `icon.3d.list` / `icon.sdf.list` manifest metadata, `values/themes.xml` and `values-night/themes.xml` using the template's translucent fullscreen theme (`Theme.SlotwiseFieldHUDTheme`), and `proguard-rules.pro`.
+- **Removed**: the previous `MainActivity.kt` (a standard Android `ComponentActivity`) is replaced by `SpatialApplication` + `LaunchActivity`. All model, data, ViewModel, HUD screen, job detail sheet, theme, formatter, and test code is preserved.
 
 ## What is built
 
@@ -18,6 +47,7 @@ The app is a single-screen, dark, high-contrast field HUD. It runs entirely on-d
 - **Safety gate**: `Start Job` is disabled and rejected by the ViewModel until the job is accepted, every required checklist item is checked, and all required SKUs are in the van. The checklist covers EPA 608 tier verified, NFPA 70E second person confirmed (only when the job carries the two-person flag), lock-out/tag-out, and required parts verified on van. Parts verification cannot be checked while a required SKU is missing.
 - **Missing-part recovery**: marking a missing SKU back in van releases a job from the Missing part hold only when all of its required SKUs are present. It returns to Dispatched, Accepted, or In progress based on its timestamps; pre-start jobs must re-verify parts before starting.
 - **Local audit log**: dispatch notes are stored on the WorkOrder in StateFlow state. Every status transition is recorded with its old and new status on this device (flagging an extra SKU while already on hold notes that status remains Missing part). Checklist, inventory, and overrun events are also recorded. Notes display newest first with UTC timestamps.
+- **Spatial layout**: the existing adaptive Compose HUD (two-pane queue + docked job detail at 920dp and wider, queue + modal bottom sheet below that) is hosted in the PICO planar window, and the live SLA status panel is attached in a Spatial UI `Subwindow` on the right.
 
 ## Safety Hold filter
 
@@ -27,21 +57,27 @@ The app is a single-screen, dark, high-contrast field HUD. It runs entirely on-d
 
 ```
 app/src/main/java/com/slotwise/fieldhud/
-  MainActivity.kt
+  Main.kt                      # PICO Spatial SDK entry point (DefaultWindowContainer + Subwindow)
+  platform/LaunchActivity.kt   # SpatialLaunchActivity (launcher activity)
+  platform/SpatialApplication.kt
   model/WorkOrderModels.kt
   data/SampleData.kt
   ui/Theme.kt
   ui/FieldHudViewModel.kt
   ui/FieldHudScreen.kt
   ui/JobDetailSheet.kt
+  ui/SlaStatusPanel.kt         # Compact Spatial UI Subwindow panel
   ui/HudFormatters.kt
 app/src/test/java/com/slotwise/fieldhud/ui/FieldHudViewModelTest.kt
+app/src/main/AndroidManifest.xml   # Planar WindowContainer metadata
+gradle/libs.versions.toml          # PICO Spatial SDK 6.3.4 version catalog
 ```
 
 - `WorkOrderModels.kt`: immutable enums and data classes, urgency comparator, safety-hold and start-gate rules.
 - `SampleData.kt`: synthetic Tuesday work orders, van stock, and seed audit notes.
 - `FieldHudViewModel.kt`: single immutable `FieldHudUiState` exposed as `StateFlow`, with accept, start, overrun, missing-part, restock, checklist, selection, and filter actions.
-- `FieldHudScreen.kt` / `JobDetailSheet.kt`: adaptive two-pane Compose HUD on wide displays (920dp and above) and a queue plus modal bottom sheet on phones. No XR or OpenXR SDK is used; this is a standard 2D Android app that can run on Android devices and headsets that support Android apps.
+- `FieldHudScreen.kt` / `JobDetailSheet.kt`: the existing Material 3 Compose HUD.
+- `SlaStatusPanel.kt`: compact SLA panel for the PICO Spatial UI `Subwindow`, including `nextSlaDeadline` selection among all response/restore deadlines.
 - `Theme.kt`: high-contrast dark palette, typography, shapes, and status colors.
 
 ## Demo clock and offline scope
@@ -51,25 +87,72 @@ app/src/test/java/com/slotwise/fieldhud/ui/FieldHudViewModelTest.kt
 - Sample data starts mid-morning with a mix of states. `WO-2604` is on a missing-part hold because `TXV-410-3T` starts missing. `WO-2601` is held by the NFPA 70E second-person item, and `WO-2603` is held by both its EPA 608 Type III and NFPA 70E items. `WO-2605` starts accepted with its gate clear, so `Start Job` can be tried immediately.
 - There is no internet permission, HTTP client, backend API, cloud sync, login, push notification, or generative AI feature.
 
-## Build and test
+## Build and run
 
-Requirements: JDK 17, Android SDK Platform 35, Build-Tools, and network access on the first Gradle run for dependencies.
+Requirements:
+
+- JDK 17 or later
+- Android SDK Platform 35 and Build-Tools 35.0.0
+- Network access on the first Gradle run (Gradle 8.13 wrapper and PICO/Android dependencies)
+- For install and launch: PICO CLI (install with `npm install -g @picoxr/pico-cli`, Node.js 20 or later) plus either a PICO OS 6 headset with USB debugging enabled or the PICO Emulator.
+
+Build the debug APK:
+
+```bash
+./gradlew assembleDebug
+```
+
+Output: `app/build/outputs/apk/debug/app-debug.apk`
+
+Run the ViewModel unit tests:
 
 ```bash
 ./gradlew testDebugUnitTest
-./gradlew assembleDebug
+```
+
+Install the APK on the connected PICO device or running PICO Emulator:
+
+```bash
+pico-cli app install app/build/outputs/apk/debug/app-debug.apk
+```
+
+Launch the app:
+
+```bash
+pico-cli app launch com.slotwise.fieldhud
+```
+
+Prepare a target first if needed:
+
+```bash
+pico-cli device list                       # check a headset is connected
+pico-cli emulator install                  # first time only: download the PICO Emulator bundle
+pico-cli emulator create                   # first time only: create an AVD
+pico-cli emulator start                    # start the PICO Emulator
+pico-cli device connect <ip>:5555          # connect a headset over Wi-Fi
 ```
 
 If the executable bit is not set on your checkout, run `bash ./gradlew ...`.
 
-Toolchain used for verification:
+## Verification status
 
-- Gradle 8.9 (wrapper), Android Gradle Plugin 8.7.3, Kotlin 2.0.21
-- Jetpack Compose BOM 2024.12.01, Material 3, compileSdk and targetSdk 35, minSdk 26
-- JDK 17
+Verified in this environment (Linux cloud VM, 18 December 2026):
 
-Verification result: `./gradlew testDebugUnitTest assembleDebug` passes all 10 unit tests and builds `app/build/outputs/apk/debug/app-debug.apk`. The UI was compiled and packaged, but it was not run on a physical device or emulator in this environment.
+- `pico-cli project create --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar` succeeded with PICO CLI 1.0.0 and created a template pinned to Spatial SDK 6.3.4.
+- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **10 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 38 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
+- The merged manifest and built APK contain the `.platform.SpatialApplication` application class, the `.platform.LaunchActivity` launcher, all `pico.spatial.windowcontainer.*` planar window entries (`SlotwiseFieldHud`, `1280x720`, style `1`, resize type `2`), and the `icon.3d.list` / `icon.sdf.list` spatial icon metadata.
+- `pico-cli project detect` recognizes the project as platform `spatial`, SDK `6.3.4`, with a `DefaultWindowContainer` with id `SlotwiseFieldHud` sourced from `Main.kt` and `AndroidManifest.xml`.
+
+Not verified in this environment:
+
+- **Install and launch on a PICO headset or PICO Emulator.** No headset is connected, and the PICO Emulator is not supported in this Linux cloud VM (`pico-cli emulator doctor` reports `"platform": "unsupported"`). `pico-cli app install` and `pico-cli app launch com.slotwise.fieldhud` were therefore not run.
+- **On-device spatial behavior and visuals**: the planar window rendering, the right-side SLA `Subwindow`, the material background, PICO's modified Compose rendering of the Material 3 HUD, headset input, and window resizing still need emulator or device verification.
+- **Release build and signing** (only the debug APK was built).
 
 ## Notes
 
 All customers, addresses, timestamps, work orders, and stock levels are synthetic and intended for a hackathon prototype. This app is a workflow demonstration, not a certified EPA 608 or NFPA 70E compliance system.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
