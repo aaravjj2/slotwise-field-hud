@@ -12,7 +12,7 @@ The PICO parts of this project were scaffolded with PICO CLI 1.0.0 using the off
 pico-cli project create --dir <tmp_dir> --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar
 ```
 
-The template was created with PICO Spatial SDK 6.3.4. Its Gradle configuration, dependencies, manifest declarations, theme, spatial entry point, and 3D/SDF icon metadata were merged into this project. The template's launcher and 3D/SDF icon art was replaced with app-specific vector drawables in the HUD palette:
+The template was created with PICO Spatial SDK 6.3.4. Its Gradle configuration, dependencies, manifest declarations, theme, spatial entry point, and 3D/SDF icon metadata were merged into this project. The template's launcher and 3D/SDF icon art was replaced with app-specific vector drawables in the HUD palette. See [docs/PICO_INTEGRATION.md](docs/PICO_INTEGRATION.md) for the exact SDK wiring and verification record:
 
 - **PICO Spatial SDK 6.3.4**: `com.pico.spatial:bom:6.3.4` from the official PICO Maven repository (`https://artifact.bytedance.com/repository/Volcengine`). The app uses `com.pico.spatial.core:core`, `com.pico.spatial.ui:platform`, `com.pico.spatial.ui:foundation`, and `com.pico.spatial.ui:design`. As in the official template, the standard `androidx.compose.ui:ui`, `ui-graphics`, `ui-text`, and `androidx.compose.foundation:foundation` modules are excluded because PICO's Spatial UI artifacts provide the modified Compose UI/foundation modules (`com.pico.spatial.ui:ui-android:2.2.3`, `com.pico.spatial.ui.foundation:foundation-android:2.2.3`). `androidx.compose.material3:material3:1.4.0` is still used for the existing HUD UI.
 - **Toolchain**: Android Gradle Plugin 8.13.2, Kotlin 2.1.20, Gradle 8.13 distribution via the wrapper, compileSdk/targetSdk 35, minSdk 35 (PICO OS 6), JVM target 11, `arm64-v8a` ABI filter.
@@ -69,6 +69,7 @@ app/src/main/java/com/slotwise/fieldhud/
   ui/SlaStatusPanel.kt         # Compact Spatial UI Subwindow panel
   ui/HudFormatters.kt
 app/src/test/java/com/slotwise/fieldhud/ui/FieldHudViewModelTest.kt
+app/src/test/java/com/slotwise/fieldhud/model/WorkOrderModelsTest.kt
 app/src/main/AndroidManifest.xml   # Planar WindowContainer metadata
 gradle/libs.versions.toml          # PICO Spatial SDK 6.3.4 version catalog
 ```
@@ -139,7 +140,7 @@ If the executable bit is not set on your checkout, run `bash ./gradlew ...`.
 Verified in this environment (Linux cloud VM, 18 December 2026):
 
 - `pico-cli project create --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar` succeeded with PICO CLI 1.0.0 and created a template pinned to Spatial SDK 6.3.4.
-- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **10 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 38 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
+- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **13 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 38 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
 - The merged manifest and built APK contain the `.platform.SpatialApplication` application class, the `.platform.LaunchActivity` launcher, all `pico.spatial.windowcontainer.*` planar window entries (`SlotwiseFieldHud`, `1280x720`, style `1`, resize type `2`), and the `icon.3d.list` / `icon.sdf.list` spatial icon metadata.
 - `pico-cli project detect` recognizes the project as platform `spatial`, SDK `6.3.4`, with a `DefaultWindowContainer` with id `SlotwiseFieldHud` sourced from `Main.kt` and `AndroidManifest.xml`.
 

@@ -55,11 +55,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
 
-    implementation(platform(libs.spatial.bom))
-    implementation(libs.spatial.core)
-    implementation(libs.spatial.ui.platform)
-    implementation(libs.spatial.ui.foundation)
-    implementation(libs.spatial.ui.design)
+    // PICO Spatial SDK 6.3.4. The BOM supplies the Spatial UI module versions.
+    implementation(platform("com.pico.spatial:bom:6.3.4"))
+    implementation("com.pico.spatial.core:core")
+    implementation("com.pico.spatial.ui:platform")
+    implementation("com.pico.spatial.ui:foundation")
+    implementation("com.pico.spatial.ui:design")
 
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.annotation)
