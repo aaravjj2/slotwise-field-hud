@@ -53,6 +53,25 @@ fun nextSlaDeadline(state: FieldHudUiState): NextSlaDeadline? {
         ?: deadlines.maxByOrNull { it.window.dueAtEpochMs }
 }
 
+data class FocusGateStatus(
+    val label: String,
+    val nextAction: String?,
+)
+
+/**
+ * Gate summary for the Spatial focus card. The count matches
+ * [FieldHudUiState.startGateReasons]; one open reason uses the singular label,
+ * and [nextAction] names the first check the tech must clear next. A
+ * missing-part hold leaves the missing SKU list to the card.
+ */
+fun focusGateStatus(job: WorkOrder, gateReasons: List<String>): FocusGateStatus = when {
+    job.status == JobStatus.IN_PROGRESS -> FocusGateStatus("WORK IN PROGRESS", null)
+    job.status == JobStatus.BLOCKED_MISSING_PART -> FocusGateStatus("PART HOLD", null)
+    gateReasons.isEmpty() -> FocusGateStatus("START GATE CLEAR", null)
+    gateReasons.size == 1 -> FocusGateStatus("1 GATE CHECK OPEN", gateReasons.first())
+    else -> FocusGateStatus("${gateReasons.size} GATE CHECKS OPEN", gateReasons.first())
+}
+
 /**
  * Compact SLA status panel shown in the PICO Spatial UI Subwindow beside the
  * main planar window. It reads the same [FieldHudUiState] as the HUD, so every
@@ -346,11 +365,12 @@ private fun NextDeadlineCard(deadline: NextSlaDeadline, nowEpochMs: Long) {
 private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
     val shape = RoundedCornerShape(16.dp)
     val gateReasons = state.startGateReasons(job)
-    val gate = when {
-        job.status == JobStatus.IN_PROGRESS -> "WORK IN PROGRESS" to HudPalette.Lime
-        job.status == JobStatus.BLOCKED_MISSING_PART -> "PART HOLD" to HudPalette.Emergency
-        gateReasons.isEmpty() -> "START GATE CLEAR" to HudPalette.Lime
-        else -> "${gateReasons.size} GATE CHECKS OPEN" to HudPalette.Safety
+    val gate = focusGateStatus(job, gateReasons)
+    val gateColor = when {
+        job.status == JobStatus.IN_PROGRESS -> HudPalette.Lime
+        job.status == JobStatus.BLOCKED_MISSING_PART -> HudPalette.Emergency
+        gateReasons.isEmpty() -> HudPalette.Lime
+        else -> HudPalette.Safety
     }
     val missing = state.missingSkus(job)
 
@@ -365,7 +385,7 @@ private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             HudTag(text = statusLabel(job.status), color = statusColor(job.status))
             Spacer(Modifier.weight(1f))
-            HudTag(text = gate.first, color = gate.second)
+            HudTag(text = gate.label, color = gateColor)
         }
         Spacer(Modifier.height(7.dp))
         Text(
@@ -375,6 +395,20 @@ private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (gate.nextAction != null) {
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = "NEXT · ${gate.nextAction}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 14.sp,
+                    letterSpacing = 0.2.sp,
+                ),
+                color = HudPalette.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),

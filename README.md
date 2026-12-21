@@ -29,7 +29,7 @@ The template was created with PICO Spatial SDK 6.3.4. Its Gradle configuration, 
   - `pico.spatial.windowcontainer.worldscaletype` = `1` (Dynamic)
   - `pico.spatial.windowcontainer.captionbar` = `0` (always visible)
   - `pico.spatial.windowcontainer.materialbackground` = `1` (enabled)
-- **Floating compact SLA panel**: `ui/SlaStatusPanel.kt` is hosted in `Subwindow(placement = SubwindowPlacement.Right)` inside the planar window's Compose content. The subwindow and the main HUD share one `FieldHudViewModel`, so the panel updates live. It shows the UTC shift clock, P1 / safety hold / van ready counts, the next SLA deadline, the selected job's gate state, the urgency-ordered on-deck jobs, and missing van stock.
+- **Floating compact SLA panel**: `ui/SlaStatusPanel.kt` is hosted in `Subwindow(placement = SubwindowPlacement.Right)` inside the planar window's Compose content. The subwindow and the main HUD share one `FieldHudViewModel`, so the panel updates live. It shows the UTC shift clock, P1 / safety hold / van ready counts, the next SLA deadline, the selected job's gate state with its next open gate action, the urgency-ordered on-deck jobs, and missing van stock.
 - **Spatial app resources**: adaptive launcher icon `mipmap-anydpi-v26/ic_spatial_launcher.xml` with vector foreground and monochrome layers, vector `icon_3d_layer_*` / `icon_3d_sdf_*` drawables registered through `values/drawables_3d.xml` and the `icon.3d.list` / `icon.sdf.list` manifest metadata, `values/themes.xml` and `values-night/themes.xml` using the template's translucent fullscreen theme (`Theme.SlotwiseFieldHUDTheme`), and `proguard-rules.pro`.
 - **Removed**: the previous `MainActivity.kt` (a standard Android `ComponentActivity`) is replaced by `SpatialApplication` + `LaunchActivity`. All model, data, ViewModel, HUD screen, job detail sheet, theme, formatter, and test code is preserved.
 
@@ -69,6 +69,7 @@ app/src/main/java/com/slotwise/fieldhud/
   ui/SlaStatusPanel.kt         # Compact Spatial UI Subwindow panel
   ui/HudFormatters.kt
 app/src/test/java/com/slotwise/fieldhud/ui/FieldHudViewModelTest.kt
+app/src/test/java/com/slotwise/fieldhud/ui/SlaStatusPanelTest.kt
 app/src/test/java/com/slotwise/fieldhud/model/WorkOrderModelsTest.kt
 app/src/main/AndroidManifest.xml   # Planar WindowContainer metadata
 gradle/libs.versions.toml          # PICO Spatial SDK 6.3.4 version catalog
@@ -78,7 +79,7 @@ gradle/libs.versions.toml          # PICO Spatial SDK 6.3.4 version catalog
 - `SampleData.kt`: synthetic Tuesday work orders, van stock, and seed audit notes.
 - `FieldHudViewModel.kt`: single immutable `FieldHudUiState` exposed as `StateFlow`, with accept, start, overrun, missing-part, restock, checklist, selection, and filter actions.
 - `FieldHudScreen.kt` / `JobDetailSheet.kt`: the existing Material 3 Compose HUD.
-- `SlaStatusPanel.kt`: compact SLA panel for the PICO Spatial UI `Subwindow`, including `nextSlaDeadline` selection among all response/restore deadlines.
+- `SlaStatusPanel.kt`: compact SLA panel for the PICO Spatial UI `Subwindow`, including `nextSlaDeadline` selection among all response/restore deadlines and `focusGateStatus` gate guidance (singular/plural count plus the next open gate action).
 - `Theme.kt`: high-contrast dark palette, typography, shapes, and status colors.
 
 ## Demo clock and offline scope
@@ -105,7 +106,7 @@ Build the debug APK:
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-Run the ViewModel unit tests:
+Run the unit tests:
 
 ```bash
 ./gradlew testDebugUnitTest
@@ -137,10 +138,10 @@ If the executable bit is not set on your checkout, run `bash ./gradlew ...`.
 
 ## Verification status
 
-Verified in this environment (Linux cloud VM, 18 December 2026):
+Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 21 December 2026):
 
 - `pico-cli project create --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar` succeeded with PICO CLI 1.0.0 and created a template pinned to Spatial SDK 6.3.4.
-- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **13 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 38 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
+- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **20 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 36 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
 - The merged manifest and built APK contain the `.platform.SpatialApplication` application class, the `.platform.LaunchActivity` launcher, all `pico.spatial.windowcontainer.*` planar window entries (`SlotwiseFieldHud`, `1280x720`, style `1`, resize type `2`), and the `icon.3d.list` / `icon.sdf.list` spatial icon metadata.
 - `pico-cli project detect` recognizes the project as platform `spatial`, SDK `6.3.4`, with a `DefaultWindowContainer` with id `SlotwiseFieldHud` sourced from `Main.kt` and `AndroidManifest.xml`.
 
