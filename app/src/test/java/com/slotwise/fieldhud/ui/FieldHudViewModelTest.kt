@@ -190,8 +190,12 @@ class FieldHudViewModelTest {
         assertFalse(viewModel.acceptJob("WO-2604")) // missing-part hold
         assertFalse(viewModel.startJob("WO-2602")) // not accepted
         assertFalse(viewModel.startJob("WO-2604")) // missing-part hold
+        assertFalse(viewModel.completeJob("WO-2601")) // not started
+        assertFalse(viewModel.completeJob("WO-2605")) // accepted, not started
+        assertFalse(viewModel.completeJob("WO-2604")) // missing-part hold
         assertFalse(viewModel.acceptJob("WO-UNKNOWN"))
         assertFalse(viewModel.startJob("WO-UNKNOWN"))
+        assertFalse(viewModel.completeJob("WO-UNKNOWN"))
         assertFalse(viewModel.logOverrun("WO-UNKNOWN"))
         assertFalse(viewModel.flagMissingPart("WO-UNKNOWN"))
         assertFalse(viewModel.markPartInVan("WO-UNKNOWN", "P282-0321"))
@@ -399,6 +403,90 @@ class FieldHudViewModelTest {
         assertTrue(viewModel.acceptJob(jobId))
         assertTrue(viewModel.startJob(jobId))
         assertEquals(JobStatus.IN_PROGRESS, viewModel.job(jobId).status)
+    }
+
+    @Test
+    fun completeJob_closesStartedWork_freezesSlaAndRejectsFurtherActions() {
+        val (viewModel, clock) = fixture()
+        val jobId = "WO-2602" // P1, no NFPA flag, all gates clear once accepted.
+        assertTrue(viewModel.acceptJob(jobId))
+        clock.advanceMinutes(2)
+        assertTrue(viewModel.startJob(jobId))
+        clock.advanceMinutes(20)
+
+        assertEquals(2, viewModel.uiState.value.p1Count)
+        assertTrue(viewModel.completeJob(jobId))
+        val completedAt = clock.now
+        val completed = viewModel.job(jobId)
+
+        assertEquals(JobStatus.COMPLETED, completed.status)
+        assertEquals(completedAt, completed.completedAtEpochMs)
+        assertEquals(completedAt, completed.lastUpdatedAtEpochMs)
+        assertEquals(NoteCategory.STATUS, completed.notes.last().category)
+        assertEquals(
+            "Work completed by field tech. Status: In progress → Complete. SLA clocks stopped.",
+            completed.notes.last().message,
+        )
+
+        // Completion freezes SLA countdowns at the completion time.
+        clock.advanceMinutes(30)
+        viewModel.refreshClock()
+        val state = viewModel.uiState.value
+        assertEquals(clock.now, state.nowEpochMs)
+        assertEquals(completedAt, state.slaNow(completed))
+        assertEquals(
+            slaCountdown(completed.responseSla.dueAtEpochMs, completedAt),
+            slaCountdown(completed.responseSla.dueAtEpochMs, state.slaNow(completed)),
+        )
+
+        // Completed P1 work leaves the active P1 count and sinks to the queue end.
+        assertEquals(1, viewModel.uiState.value.p1Count)
+        assertEquals(jobId, viewModel.uiState.value.orderedJobs.last().id)
+        assertFalse(viewModel.completeJob(jobId)) // already complete
+
+        // Finished work rejects every follow-up action and keeps its audit log and stock.
+        val notesBefore = completed.notes.size
+        val stockBefore = viewModel.uiState.value.vanStock
+        assertFalse(viewModel.logOverrun(jobId))
+        assertFalse(viewModel.flagMissingPart(jobId))
+        assertFalse(viewModel.acceptJob(jobId))
+        assertFalse(viewModel.startJob(jobId))
+        assertFalse(viewModel.toggleChecklistItem(jobId, ChecklistItem.LOCK_OUT_TAG_OUT_APPLIED))
+        assertEquals(completed, viewModel.job(jobId))
+        assertEquals(notesBefore, viewModel.job(jobId).notes.size)
+        assertEquals(stockBefore, viewModel.uiState.value.vanStock)
+        assertEquals(
+            listOf("Work is already complete."),
+            viewModel.uiState.value.startGateReasons(completed),
+        )
+    }
+
+    @Test
+    fun completedJob_isUntouchedBySharedStockChanges_andRejectsStockActions() {
+        val (viewModel, clock) = fixture()
+        val completedId = "WO-2605" // requires CAP-4550 and IGN-HSI-01; starts accepted with gate clear.
+        assertTrue(viewModel.startJob(completedId))
+        clock.advanceMinutes(1)
+        assertTrue(viewModel.completeJob(completedId))
+        val completedBefore = viewModel.job(completedId)
+
+        // A completed job cannot flag or restock its own required SKUs.
+        assertFalse(viewModel.flagMissingPart(completedId, "IGN-HSI-01"))
+        assertTrue(viewModel.uiState.value.stockFor("IGN-HSI-01")!!.inVan)
+
+        // Flagging a shared SKU from active work does not touch the completed job.
+        val activeId = "WO-2602" // also requires CAP-4550.
+        assertTrue(viewModel.acceptJob(activeId))
+        clock.advanceMinutes(1)
+        assertTrue(viewModel.flagMissingPart(activeId, "CAP-4550"))
+        assertFalse(viewModel.uiState.value.stockFor("CAP-4550")!!.inVan)
+        assertEquals(completedBefore, viewModel.job(completedId))
+
+        // Restock stays on the active job; the completed job remains frozen.
+        assertFalse(viewModel.markPartInVan(completedId, "CAP-4550"))
+        assertTrue(viewModel.markPartInVan(activeId, "CAP-4550"))
+        assertTrue(viewModel.uiState.value.stockFor("CAP-4550")!!.inVan)
+        assertEquals(completedBefore, viewModel.job(completedId))
     }
 
     @Test

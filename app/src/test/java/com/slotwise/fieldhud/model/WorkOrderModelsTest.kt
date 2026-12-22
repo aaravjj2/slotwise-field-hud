@@ -49,4 +49,25 @@ class WorkOrderModelsTest {
         assertFalse(missingPartJob.isOnSafetyHold)
         assertEquals(JobStatus.BLOCKED_MISSING_PART, missingPartJob.status)
     }
+
+    @Test
+    fun completedWorkSortsAfterActiveJobs_andReportsCompleteStartBlock() {
+        val completedP1 = SampleData.workOrders.first { it.id == "WO-2601" }.copy(
+            status = JobStatus.COMPLETED,
+            acceptedAtEpochMs = SampleData.SHIFT_ANCHOR_EPOCH_MS,
+            startedAtEpochMs = SampleData.SHIFT_ANCHOR_EPOCH_MS,
+            completedAtEpochMs = SampleData.SHIFT_ANCHOR_EPOCH_MS,
+        )
+        val jobs = SampleData.workOrders.filter { it.id != "WO-2601" } + completedP1
+        val ordered = jobs.sortedWith(workOrderUrgencyComparator).map { it.id }
+
+        assertEquals(
+            listOf("WO-2602", "WO-2603", "WO-2604", "WO-2605", "WO-2606", "WO-2601"),
+            ordered,
+        )
+        assertEquals(
+            listOf("Work is already complete."),
+            completedP1.startBlockReasons(SampleData.vanStock),
+        )
+    }
 }

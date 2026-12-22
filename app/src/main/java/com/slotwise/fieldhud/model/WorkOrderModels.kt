@@ -19,6 +19,7 @@ enum class JobStatus(val label: String) {
     ACCEPTED("Accepted"),
     IN_PROGRESS("In progress"),
     BLOCKED_MISSING_PART("Missing part"),
+    COMPLETED("Complete"),
 }
 
 enum class QueueFilter(val label: String) {
@@ -110,6 +111,7 @@ data class WorkOrder(
     val overrunMinutes: Int = 0,
     val acceptedAtEpochMs: Long? = null,
     val startedAtEpochMs: Long? = null,
+    val completedAtEpochMs: Long? = null,
     val missingPartFlaggedAtEpochMs: Long? = null,
     val missingPartClearedAtEpochMs: Long? = null,
     val lastUpdatedAtEpochMs: Long = responseSla.startedAtEpochMs,
@@ -140,11 +142,14 @@ data class WorkOrder(
 }
 
 /**
- * P1 jobs sort first, then P2, then PM. Inside a tier, the earliest response
- * deadline wins; restore deadline and job id break remaining ties.
+ * Active jobs sort before completed jobs. Inside active work, P1 jobs sort
+ * first, then P2, then PM; the earliest response deadline wins, and restore
+ * deadline and job id break remaining ties. Completed jobs keep the same
+ * relative order at the end of the queue.
  */
 val workOrderUrgencyComparator: Comparator<WorkOrder> =
     compareBy<WorkOrder>(
+        { it.status == JobStatus.COMPLETED },
         { it.priority.urgencyRank },
         { it.responseSla.dueAtEpochMs },
         { it.restoreSla.dueAtEpochMs },
@@ -164,10 +169,11 @@ fun WorkOrder.missingRequiredSkus(vanStock: List<VanStockItem>): List<String> {
 /**
  * Every reason the Start Job action is locked. The returned list is empty only
  * when the job is already in progress or all acceptance, safety and stock gates
- * are clear.
+ * are clear. Completed work reports that it is already complete.
  */
 fun WorkOrder.startBlockReasons(vanStock: List<VanStockItem>): List<String> {
     if (status == JobStatus.IN_PROGRESS) return emptyList()
+    if (status == JobStatus.COMPLETED) return listOf("Work is already complete.")
 
     val reasons = mutableListOf<String>()
 

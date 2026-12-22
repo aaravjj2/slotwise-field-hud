@@ -62,6 +62,7 @@ fun JobDetailSheet(
     onClose: (() -> Unit)?,
     onAccept: () -> Unit,
     onStart: () -> Unit,
+    onComplete: () -> Unit,
     onLogOverrun: () -> Unit,
     onFlagMissingPart: () -> Unit,
     onFlagMissingSku: (String) -> Unit,
@@ -78,6 +79,7 @@ fun JobDetailSheet(
     val checkedCount = checklistItems.count { job.checklist.isChecked(it) }
     val checklistLocked = job.startedAtEpochMs != null
     val allInVan = missingSkus.isEmpty()
+    val slaNowEpochMs = state.slaNow(job)
 
     LaunchedEffect(job.id) {
         scrollState.scrollTo(0)
@@ -195,13 +197,13 @@ fun JobDetailSheet(
         ) {
             SlaClockCard(
                 window = job.responseSla,
-                nowEpochMs = state.nowEpochMs,
+                nowEpochMs = slaNowEpochMs,
                 overrunMinutes = job.overrunMinutes,
                 modifier = Modifier.weight(1f),
             )
             SlaClockCard(
                 window = job.restoreSla,
-                nowEpochMs = state.nowEpochMs,
+                nowEpochMs = slaNowEpochMs,
                 overrunMinutes = job.overrunMinutes,
                 modifier = Modifier.weight(1f),
             )
@@ -229,8 +231,12 @@ fun JobDetailSheet(
             )
             ActionButton(
                 label = "Log +30m Overrun",
-                supporting = if (job.overrunMinutes > 0) "+${job.overrunMinutes}m logged" else "Extend both SLA clocks",
-                enabled = true,
+                supporting = when {
+                    job.status == JobStatus.COMPLETED -> "SLA clocks stopped"
+                    job.overrunMinutes > 0 -> "+${job.overrunMinutes}m logged"
+                    else -> "Extend both SLA clocks"
+                },
+                enabled = job.status != JobStatus.COMPLETED,
                 onClick = onLogOverrun,
                 accent = HudPalette.Safety,
                 modifier = Modifier.weight(1f),
@@ -243,8 +249,12 @@ fun JobDetailSheet(
         ) {
             ActionButton(
                 label = "Flag Missing Part",
-                supporting = nextSku?.let { "Next: $it" } ?: "All parts flagged",
-                enabled = nextSku != null,
+                supporting = when {
+                    job.status == JobStatus.COMPLETED -> "Work complete"
+                    nextSku != null -> "Next: $nextSku"
+                    else -> "All parts flagged"
+                },
+                enabled = nextSku != null && job.status != JobStatus.COMPLETED,
                 onClick = onFlagMissingPart,
                 accent = HudPalette.Emergency,
                 modifier = Modifier.weight(1f),
@@ -259,6 +269,17 @@ fun JobDetailSheet(
                 modifier = Modifier.weight(1f),
             )
         }
+
+        Spacer(Modifier.height(10.dp))
+        ActionButton(
+            label = "Complete Job",
+            supporting = completeSupportingText(job),
+            enabled = job.status == JobStatus.IN_PROGRESS,
+            onClick = onComplete,
+            accent = HudPalette.Lime,
+            solid = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Spacer(Modifier.height(10.dp))
         StartGatePanel(job = job, gateReasons = gateReasons)
@@ -312,6 +333,7 @@ fun JobDetailSheet(
                 RequiredStockRow(
                     sku = sku,
                     stock = stock,
+                    actionsEnabled = job.status != JobStatus.COMPLETED,
                     onFlagMissing = { onFlagMissingSku(sku) },
                     onMarkInVan = { onMarkPartInVan(sku) },
                 )
@@ -554,10 +576,12 @@ private fun ActionButton(
 @Composable
 private fun StartGatePanel(job: WorkOrder, gateReasons: List<String>) {
     val shape = RoundedCornerShape(16.dp)
+    val isComplete = job.status == JobStatus.COMPLETED
     val isInProgress = job.status == JobStatus.IN_PROGRESS
-    val isClear = !isInProgress && gateReasons.isEmpty()
-    val accent = if (isInProgress || isClear) HudPalette.Lime else HudPalette.Safety
+    val isClear = !isComplete && !isInProgress && gateReasons.isEmpty()
+    val accent = if (isComplete || isInProgress || isClear) HudPalette.Lime else HudPalette.Safety
     val heading = when {
+        isComplete -> "WORK COMPLETE"
         isInProgress -> "WORK IN PROGRESS"
         isClear -> "SAFETY GATE CLEAR"
         else -> "START LOCKED · ${gateReasons.size} OPEN"
@@ -587,6 +611,11 @@ private fun StartGatePanel(job: WorkOrder, gateReasons: List<String>) {
         }
         Spacer(Modifier.height(6.dp))
         when {
+            isComplete -> Text(
+                text = "Completed at ${formatClockTime(job.completedAtEpochMs ?: job.lastUpdatedAtEpochMs)}. SLA clocks stopped and the pre-start checklist is locked in the local audit log.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = HudPalette.TextPrimary,
+            )
             isInProgress -> Text(
                 text = "Started at ${formatClockTime(job.startedAtEpochMs ?: job.lastUpdatedAtEpochMs)}. The pre-start checklist is locked in the local audit log.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -731,6 +760,7 @@ private fun CheckGlyph(color: Color) {
 private fun RequiredStockRow(
     sku: String,
     stock: VanStockItem?,
+    actionsEnabled: Boolean,
     onFlagMissing: () -> Unit,
     onMarkInVan: () -> Unit,
 ) {
@@ -788,7 +818,7 @@ private fun RequiredStockRow(
         StockActionButton(
             label = if (inVan) "Flag missing" else "Mark in van",
             accent = if (inVan) HudPalette.Urgent else HudPalette.Lime,
-            enabled = stock != null,
+            enabled = stock != null && actionsEnabled,
             onClick = if (inVan) onFlagMissing else onMarkInVan,
         )
     }
@@ -914,11 +944,19 @@ private fun acceptSupportingText(job: WorkOrder): String = when {
 }
 
 private fun startSupportingText(job: WorkOrder, gateReasons: List<String>): String = when {
+    job.status == JobStatus.COMPLETED -> "Completed ${formatClockTime(job.completedAtEpochMs ?: job.lastUpdatedAtEpochMs)}"
     job.status == JobStatus.IN_PROGRESS -> "Work in progress"
     job.status == JobStatus.BLOCKED_MISSING_PART -> "Resolve part hold"
     gateReasons.isEmpty() -> "Gate clear"
     gateReasons.size == 1 -> "1 check open"
     else -> "${gateReasons.size} checks open"
+}
+
+private fun completeSupportingText(job: WorkOrder): String = when (job.status) {
+    JobStatus.IN_PROGRESS -> "Close the job and stop SLA clocks"
+    JobStatus.COMPLETED -> "Completed ${formatClockTime(job.completedAtEpochMs ?: job.lastUpdatedAtEpochMs)}"
+    JobStatus.BLOCKED_MISSING_PART -> "Resolve part hold"
+    JobStatus.DISPATCHED, JobStatus.ACCEPTED -> "Start the job first"
 }
 
 private fun checklistSupportingText(

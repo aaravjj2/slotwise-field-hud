@@ -54,8 +54,9 @@ data class FieldHudUiState(
     val visibleJobs: List<WorkOrder>
         get() = orderedJobs.filter { matches(it, queueFilter) }
 
+    /** Active P1 jobs. Completed work is excluded. */
     val p1Count: Int
-        get() = jobs.count { it.priority == PriorityTier.P1_EMERGENCY }
+        get() = jobs.count { it.priority == PriorityTier.P1_EMERGENCY && it.status != JobStatus.COMPLETED }
 
     val safetyHoldCount: Int
         get() = jobs.count { it.isOnSafetyHold }
@@ -76,6 +77,10 @@ data class FieldHudUiState(
         job.requiredSkus.firstOrNull { sku -> stockFor(sku)?.inVan == true }
 
     fun startGateReasons(job: WorkOrder): List<String> = job.startBlockReasons(vanStock)
+
+    /** SLA countdown reference time. Completed work freezes at its completion time. */
+    fun slaNow(job: WorkOrder): Long =
+        if (job.status == JobStatus.COMPLETED) job.completedAtEpochMs ?: nowEpochMs else nowEpochMs
 
     private fun matches(job: WorkOrder, filter: QueueFilter): Boolean = when (filter) {
         QueueFilter.ALL -> true
@@ -176,12 +181,38 @@ class FieldHudViewModel(
     }
 
     /**
+     * Closes a job that is in progress. The status becomes Complete, both SLA
+     * clocks stop at the completion time, and one local audit note is added.
+     * Any other status is rejected without changing state.
+     */
+    fun completeJob(jobId: String): Boolean {
+        val state = _uiState.value
+        val job = state.jobs.firstOrNull { it.id == jobId } ?: return false
+        if (job.status != JobStatus.IN_PROGRESS) return false
+
+        val now = clock.nowEpochMs()
+        val updated = job.copy(
+            status = JobStatus.COMPLETED,
+            completedAtEpochMs = now,
+            lastUpdatedAtEpochMs = now,
+            notes = job.notes + auditNote(
+                at = now,
+                category = NoteCategory.STATUS,
+                message = "Work completed by field tech. Status: In progress → Complete. SLA clocks stopped.",
+            ),
+        )
+        replaceJob(updated, now)
+        return true
+    }
+
+    /**
      * Logs a 30-minute overrun and extends both SLA clocks. The job status does
-     * not change.
+     * not change. Completed work is rejected.
      */
     fun logOverrun(jobId: String): Boolean {
         val state = _uiState.value
         val job = state.jobs.firstOrNull { it.id == jobId } ?: return false
+        if (job.status == JobStatus.COMPLETED) return false
 
         val now = clock.nowEpochMs()
         val extendedResponse = job.responseSla.extendedBy(OVERRUN_STEP_MINUTES)
@@ -194,7 +225,7 @@ class FieldHudViewModel(
             notes = job.notes + auditNote(
                 at = now,
                 category = NoteCategory.OVERRUN,
-                message = "Overrun logged: +30m. Response due ${formatClockTime(extendedResponse.dueAtEpochMs)}, restore due ${formatClockTime(extendedRestore.dueAtEpochMs)}.",
+                message = "Overrun logged: +${OVERRUN_STEP_MINUTES}m. Response due ${formatClockTime(extendedResponse.dueAtEpochMs)}, restore due ${formatClockTime(extendedRestore.dueAtEpochMs)}.",
             ),
         )
         replaceJob(updated, now)
@@ -205,11 +236,13 @@ class FieldHudViewModel(
      * Flags one required SKU as missing from the van and moves the job into the
      * missing-part hold. When [sku] is null, the first required SKU that is
      * currently in the van is flagged. The live stock item becomes missing,
-     * the job timestamp is recorded, and every affected job gets an audit note.
+     * the job timestamp is recorded, and every affected active job gets an
+     * audit note. Completed jobs are rejected and receive no stock notes.
      */
     fun flagMissingPart(jobId: String, sku: String? = null): Boolean {
         val state = _uiState.value
         val sourceJob = state.jobs.firstOrNull { it.id == jobId } ?: return false
+        if (sourceJob.status == JobStatus.COMPLETED) return false
         val stockBySku = state.vanStock.associateBy { it.sku }
 
         val targetSku = if (sku != null) {
@@ -226,7 +259,7 @@ class FieldHudViewModel(
         }
 
         val updatedJobs = state.jobs.map { job ->
-            if (!job.requiredSkus.contains(targetSku)) {
+            if (!job.requiredSkus.contains(targetSku) || job.status == JobStatus.COMPLETED) {
                 job
             } else if (job.id == sourceJob.id) {
                 val previousStatus = job.status
@@ -279,11 +312,13 @@ class FieldHudViewModel(
     /**
      * Marks a required SKU as back in the van. If that restores every required
      * SKU for a job on missing-part hold, the hold is released to its prior
-     * stage: Dispatched, Accepted, or In progress.
+     * stage: Dispatched, Accepted, or In progress. Completed jobs are rejected
+     * and receive no stock notes.
      */
     fun markPartInVan(jobId: String, sku: String): Boolean {
         val state = _uiState.value
         val sourceJob = state.jobs.firstOrNull { it.id == jobId } ?: return false
+        if (sourceJob.status == JobStatus.COMPLETED) return false
         if (!sourceJob.requiredSkus.contains(sku)) return false
         val targetStock = state.vanStock.firstOrNull { it.sku == sku } ?: return false
         if (targetStock.inVan) return false
@@ -295,7 +330,7 @@ class FieldHudViewModel(
         val skusInVan = newStock.asSequence().filter { it.inVan }.map { it.sku }.toSet()
 
         val updatedJobs = state.jobs.map { job ->
-            if (!job.requiredSkus.contains(sku)) {
+            if (!job.requiredSkus.contains(sku) || job.status == JobStatus.COMPLETED) {
                 job
             } else {
                 val inventoryNote = auditNote(

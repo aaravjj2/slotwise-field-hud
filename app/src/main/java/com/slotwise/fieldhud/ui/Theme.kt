@@ -207,6 +207,7 @@ fun statusColor(status: JobStatus): Color = when (status) {
     JobStatus.ACCEPTED -> HudPalette.Cyan
     JobStatus.IN_PROGRESS -> HudPalette.Lime
     JobStatus.BLOCKED_MISSING_PART -> HudPalette.Emergency
+    JobStatus.COMPLETED -> HudPalette.Ice
 }
 
 fun statusLabel(status: JobStatus): String = status.label.uppercase(Locale.US)

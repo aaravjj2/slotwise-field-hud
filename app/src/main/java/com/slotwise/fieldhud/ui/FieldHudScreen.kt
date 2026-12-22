@@ -137,6 +137,7 @@ fun FieldHudScreen(
                             onClose = null,
                             onAccept = { viewModel.acceptJob(selectedJob.id) },
                             onStart = { viewModel.startJob(selectedJob.id) },
+                            onComplete = { viewModel.completeJob(selectedJob.id) },
                             onLogOverrun = { viewModel.logOverrun(selectedJob.id) },
                             onFlagMissingPart = { viewModel.flagMissingPart(selectedJob.id) },
                             onFlagMissingSku = { sku -> viewModel.flagMissingPart(selectedJob.id, sku) },
@@ -180,6 +181,7 @@ fun FieldHudScreen(
                     onClose = { compactDetailOpen = false },
                     onAccept = { viewModel.acceptJob(selectedJob.id) },
                     onStart = { viewModel.startJob(selectedJob.id) },
+                    onComplete = { viewModel.completeJob(selectedJob.id) },
                     onLogOverrun = { viewModel.logOverrun(selectedJob.id) },
                     onFlagMissingPart = { viewModel.flagMissingPart(selectedJob.id) },
                     onFlagMissingSku = { sku -> viewModel.flagMissingPart(selectedJob.id, sku) },
@@ -677,13 +679,13 @@ private fun JobQueueCard(
         ) {
             SlaMiniBadge(
                 window = job.responseSla,
-                nowEpochMs = state.nowEpochMs,
+                nowEpochMs = state.slaNow(job),
                 overrunMinutes = job.overrunMinutes,
                 modifier = Modifier.weight(1f),
             )
             SlaMiniBadge(
                 window = job.restoreSla,
-                nowEpochMs = state.nowEpochMs,
+                nowEpochMs = state.slaNow(job),
                 overrunMinutes = job.overrunMinutes,
                 modifier = Modifier.weight(1f),
             )

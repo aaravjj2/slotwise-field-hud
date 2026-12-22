@@ -87,6 +87,64 @@ class SlaStatusPanelTest {
     }
 
     @Test
+    fun nextSlaDeadline_skipsCompletedJobs() {
+        val withCompleted = SampleData.workOrders.map { job ->
+            if (job.id == "WO-2601") {
+                job.copy(
+                    status = JobStatus.COMPLETED,
+                    completedAtEpochMs = minutesAfterAnchor(10),
+                )
+            } else {
+                job
+            }
+        }
+        val next = nextSlaDeadline(stateAt(minutesAfterAnchor(0), withCompleted))!!
+        assertEquals("WO-2602", next.job.id)
+        assertEquals(SlaKind.RESPONSE, next.window.kind)
+        assertEquals(minutesAfterAnchor(110), next.window.dueAtEpochMs)
+
+        val allCompleted = SampleData.workOrders.map { job ->
+            job.copy(
+                status = JobStatus.COMPLETED,
+                completedAtEpochMs = minutesAfterAnchor(10),
+            )
+        }
+        assertNull(nextSlaDeadline(stateAt(minutesAfterAnchor(0), allCompleted)))
+    }
+
+    @Test
+    fun onDeckJobs_keepsActiveSlaOrder_andSkipsCompleted() {
+        val state = stateAt(minutesAfterAnchor(0))
+        assertEquals(
+            listOf("WO-2601", "WO-2602", "WO-2603", "WO-2604"),
+            onDeckJobs(state).map { it.id },
+        )
+
+        val withCompleted = SampleData.workOrders.map { job ->
+            if (job.id == "WO-2601") {
+                job.copy(
+                    status = JobStatus.COMPLETED,
+                    completedAtEpochMs = minutesAfterAnchor(10),
+                )
+            } else {
+                job
+            }
+        }
+        assertEquals(
+            listOf("WO-2602", "WO-2603", "WO-2604", "WO-2605"),
+            onDeckJobs(stateAt(minutesAfterAnchor(0), withCompleted)).map { it.id },
+        )
+
+        val allCompleted = SampleData.workOrders.map { job ->
+            job.copy(
+                status = JobStatus.COMPLETED,
+                completedAtEpochMs = minutesAfterAnchor(10),
+            )
+        }
+        assertTrue(onDeckJobs(stateAt(minutesAfterAnchor(0), allCompleted)).isEmpty())
+    }
+
+    @Test
     fun focusGateStatus_usesSingularCount_andNamesAcceptAsNextAction() {
         val state = stateAt(minutesAfterAnchor(0))
 
@@ -122,5 +180,13 @@ class SlaStatusPanelTest {
         val inProgressStatus = focusGateStatus(inProgress, state.startGateReasons(inProgress))
         assertEquals("WORK IN PROGRESS", inProgressStatus.label)
         assertNull(inProgressStatus.nextAction)
+
+        val completed = inProgress.copy(
+            status = JobStatus.COMPLETED,
+            completedAtEpochMs = state.nowEpochMs,
+        )
+        val completedStatus = focusGateStatus(completed, state.startGateReasons(completed))
+        assertEquals("WORK COMPLETE", completedStatus.label)
+        assertNull(completedStatus.nextAction)
     }
 }

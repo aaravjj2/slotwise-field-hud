@@ -38,20 +38,35 @@ data class NextSlaDeadline(
 )
 
 /**
- * Earliest response or restore deadline that is still ahead. When every clock
- * is overdue, returns the most recently missed deadline.
+ * Earliest response or restore deadline on active (not completed) work that is
+ * still ahead. When every active clock is overdue, returns the most recently
+ * missed deadline. Returns null when no active job has SLA clocks.
  */
 fun nextSlaDeadline(state: FieldHudUiState): NextSlaDeadline? {
     val now = state.nowEpochMs
-    val deadlines = state.jobs.flatMap { job ->
-        listOf(
-            NextSlaDeadline(job, job.responseSla),
-            NextSlaDeadline(job, job.restoreSla),
-        )
-    }
+    val deadlines = state.jobs
+        .filter { it.status != JobStatus.COMPLETED }
+        .flatMap { job ->
+            listOf(
+                NextSlaDeadline(job, job.responseSla),
+                NextSlaDeadline(job, job.restoreSla),
+            )
+        }
     return deadlines.filter { it.window.dueAtEpochMs >= now }.minByOrNull { it.window.dueAtEpochMs }
         ?: deadlines.maxByOrNull { it.window.dueAtEpochMs }
 }
+
+const val ON_DECK_LIMIT: Int = 4
+
+/**
+ * Top active jobs in SLA order for the Spatial panel. Completed jobs stay in
+ * the main queue, so the panel only lists work still to do.
+ */
+fun onDeckJobs(state: FieldHudUiState, limit: Int = ON_DECK_LIMIT): List<WorkOrder> =
+    state.orderedJobs.asSequence()
+        .filter { it.status != JobStatus.COMPLETED }
+        .take(limit)
+        .toList()
 
 data class FocusGateStatus(
     val label: String,
@@ -65,6 +80,7 @@ data class FocusGateStatus(
  * missing-part hold leaves the missing SKU list to the card.
  */
 fun focusGateStatus(job: WorkOrder, gateReasons: List<String>): FocusGateStatus = when {
+    job.status == JobStatus.COMPLETED -> FocusGateStatus("WORK COMPLETE", null)
     job.status == JobStatus.IN_PROGRESS -> FocusGateStatus("WORK IN PROGRESS", null)
     job.status == JobStatus.BLOCKED_MISSING_PART -> FocusGateStatus("PART HOLD", null)
     gateReasons.isEmpty() -> FocusGateStatus("START GATE CLEAR", null)
@@ -168,7 +184,7 @@ fun SlaStatusPanel(
         if (nextDeadline != null) {
             NextDeadlineCard(deadline = nextDeadline, nowEpochMs = state.nowEpochMs)
         } else {
-            PanelEmptyRow("No SLA clocks are attached to this shift.")
+            PanelEmptyRow("No active SLA clocks.")
         }
 
         val selectedJob = state.selectedJob
@@ -182,13 +198,18 @@ fun SlaStatusPanel(
         Spacer(Modifier.height(16.dp))
         PanelSectionLabel("ON DECK · SLA ORDER")
         Spacer(Modifier.height(6.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            state.orderedJobs.take(4).forEach { job ->
-                OnDeckRow(
-                    job = job,
-                    nowEpochMs = state.nowEpochMs,
-                    selected = job.id == state.selectedJobId,
-                )
+        val onDeck = onDeckJobs(state)
+        if (onDeck.isEmpty()) {
+            PanelEmptyRow("No active jobs on deck.")
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                onDeck.forEach { job ->
+                    OnDeckRow(
+                        job = job,
+                        nowEpochMs = state.nowEpochMs,
+                        selected = job.id == state.selectedJobId,
+                    )
+                }
             }
         }
 
@@ -367,6 +388,7 @@ private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
     val gateReasons = state.startGateReasons(job)
     val gate = focusGateStatus(job, gateReasons)
     val gateColor = when {
+        job.status == JobStatus.COMPLETED -> HudPalette.Lime
         job.status == JobStatus.IN_PROGRESS -> HudPalette.Lime
         job.status == JobStatus.BLOCKED_MISSING_PART -> HudPalette.Emergency
         gateReasons.isEmpty() -> HudPalette.Lime
@@ -416,12 +438,12 @@ private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
         ) {
             FocusSlaValue(
                 window = job.responseSla,
-                nowEpochMs = state.nowEpochMs,
+                nowEpochMs = state.slaNow(job),
                 modifier = Modifier.weight(1f),
             )
             FocusSlaValue(
                 window = job.restoreSla,
-                nowEpochMs = state.nowEpochMs,
+                nowEpochMs = state.slaNow(job),
                 modifier = Modifier.weight(1f),
             )
         }
