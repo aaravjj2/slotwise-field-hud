@@ -44,7 +44,7 @@ The template was created with PICO Spatial SDK 6.3.4. Its Gradle configuration, 
   - `Log +30m Overrun`: extends both SLA deadlines by 30 minutes and appends an audit note. Status does not change.
   - `Flag Missing Part`: flags the next in-van required SKU (or a specific SKU from its stock row) as missing. Moves the job to the Missing part hold, updates missing-part timestamps, clears required-part verification, updates live van stock, and logs the change for every affected job.
   - `Start Job`: Accepted → In progress, but only when the pre-start gate is clear. The checklist locks once work starts.
-  - `Complete Job`: In progress → Complete. Stops both SLA clocks at the completion time, logs a timestamped status note, and locks out further job actions. Completed jobs move to the bottom of the queue and leave active P1 counts, the next SLA deadline, and the panel's on-deck list.
+  - `Complete Job`: In progress → Complete. Stops both SLA clocks at the completion time, logs a timestamped status note, and locks out further job actions. Completed jobs move to the bottom of the queue and leave active P1 counts, the next SLA deadline, and the panel's on-deck list. Their SLA badges, detail clocks, and focus-card clocks show `STOPPED` in a neutral color, with the value the clock held at completion.
 - **Safety gate**: `Start Job` is disabled and rejected by the ViewModel until the job is accepted, every required checklist item is checked, and all required SKUs are in the van. The checklist covers EPA 608 tier verified, NFPA 70E second person confirmed (only when the job carries the two-person flag), lock-out/tag-out, and required parts verified on van. Parts verification cannot be checked while a required SKU is missing. `Complete Job` is enabled and accepted only while the job is in progress.
 - **Missing-part recovery**: marking a missing SKU back in van releases a job from the Missing part hold only when all of its required SKUs are present. It returns to Dispatched, Accepted, or In progress based on its timestamps; pre-start jobs must re-verify parts before starting. Later stock changes on active jobs do not change completed jobs.
 - **Local audit log**: dispatch notes are stored on the WorkOrder in StateFlow state. Every status transition is recorded with its old and new status on this device (flagging an extra SKU while already on hold notes that status remains Missing part). Checklist, inventory, and overrun events are also recorded. Notes display newest first with UTC timestamps.
@@ -70,6 +70,7 @@ app/src/main/java/com/slotwise/fieldhud/
   ui/SlaStatusPanel.kt         # Compact Spatial UI Subwindow panel
   ui/HudFormatters.kt
 app/src/test/java/com/slotwise/fieldhud/ui/FieldHudViewModelTest.kt
+app/src/test/java/com/slotwise/fieldhud/ui/HudFormattersTest.kt
 app/src/test/java/com/slotwise/fieldhud/ui/SlaStatusPanelTest.kt
 app/src/test/java/com/slotwise/fieldhud/model/WorkOrderModelsTest.kt
 app/src/main/AndroidManifest.xml   # Planar WindowContainer metadata
@@ -139,10 +140,10 @@ If the executable bit is not set on your checkout, run `bash ./gradlew ...`.
 
 ## Verification status
 
-Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 22 December 2026):
+Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 23 December 2026):
 
 - `pico-cli project create --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar` succeeded with PICO CLI 1.0.0 and created a template pinned to Spatial SDK 6.3.4.
-- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **25 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 36 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
+- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **26 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 36 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
 - The merged manifest and built APK contain the `.platform.SpatialApplication` application class, the `.platform.LaunchActivity` launcher, all `pico.spatial.windowcontainer.*` planar window entries (`SlotwiseFieldHud`, `1280x720`, style `1`, resize type `2`), and the `icon.3d.list` / `icon.sdf.list` spatial icon metadata.
 - `pico-cli project detect` recognizes the project as platform `spatial`, SDK `6.3.4`, with a `DefaultWindowContainer` with id `SlotwiseFieldHud` sourced from `Main.kt` and `AndroidManifest.xml`.
 

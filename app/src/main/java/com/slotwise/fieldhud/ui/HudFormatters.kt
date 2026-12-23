@@ -19,6 +19,7 @@ data class SlaCountdown(
     val value: String,
     val status: String,
     val overdue: Boolean,
+    val stopped: Boolean = false,
 )
 
 fun formatClockTime(epochMs: Long): String = ClockTimeFormatter.format(Instant.ofEpochMilli(epochMs))
@@ -36,21 +37,28 @@ fun formatSlaWindowLabel(kind: SlaKind, windowMinutes: Int): String {
     return "$duration ${kind.name}"
 }
 
-fun slaCountdown(dueAtEpochMs: Long, nowEpochMs: Long): SlaCountdown {
+fun slaCountdown(
+    dueAtEpochMs: Long,
+    nowEpochMs: Long,
+    stopped: Boolean = false,
+): SlaCountdown {
     val remainingMs = dueAtEpochMs - nowEpochMs
-    if (remainingMs > 0L) {
-        val minutes = (remainingMs + 59_999L) / 60_000L
-        return SlaCountdown(value = formatDurationMinutes(minutes), status = "LEFT", overdue = false)
+    val countdown = when {
+        remainingMs > 0L -> {
+            val minutes = (remainingMs + 59_999L) / 60_000L
+            SlaCountdown(value = formatDurationMinutes(minutes), status = "LEFT", overdue = false)
+        }
+        remainingMs == 0L -> SlaCountdown(value = "0m", status = "DUE NOW", overdue = false)
+        else -> {
+            val overdueMinutes = (-remainingMs + 59_999L) / 60_000L
+            SlaCountdown(
+                value = formatDurationMinutes(overdueMinutes),
+                status = "OVERDUE",
+                overdue = true,
+            )
+        }
     }
-    if (remainingMs == 0L) {
-        return SlaCountdown(value = "0m", status = "DUE NOW", overdue = false)
-    }
-    val overdueMinutes = (-remainingMs + 59_999L) / 60_000L
-    return SlaCountdown(
-        value = formatDurationMinutes(overdueMinutes),
-        status = "OVERDUE",
-        overdue = true,
-    )
+    return if (stopped) countdown.copy(status = "STOPPED", stopped = true) else countdown
 }
 
 private fun formatDurationMinutes(totalMinutes: Long): String {

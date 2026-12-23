@@ -212,7 +212,8 @@ fun statusColor(status: JobStatus): Color = when (status) {
 
 fun statusLabel(status: JobStatus): String = status.label.uppercase(Locale.US)
 
-fun slaAccentColor(dueAtEpochMs: Long, nowEpochMs: Long): Color {
+fun slaAccentColor(dueAtEpochMs: Long, nowEpochMs: Long, stopped: Boolean = false): Color {
+    if (stopped) return HudPalette.Ice
     val remainingMs = dueAtEpochMs - nowEpochMs
     return when {
         remainingMs <= 0L -> HudPalette.Emergency

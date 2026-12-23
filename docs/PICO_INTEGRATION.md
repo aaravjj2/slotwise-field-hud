@@ -21,13 +21,13 @@ This project is a PICO Spatial SDK app (Track A · Android / Kotlin), not a plai
 - The standard `androidx.compose.ui:ui`, `ui-graphics`, `ui-text`, and `androidx.compose.foundation:foundation` modules are excluded, as in the official template, because PICO's Spatial UI artifacts supply the modified Compose UI/foundation modules.
 - Spatial entry point: `SpatialApplication` calls `launch(::mainApp)`. `mainApp` in `Main.kt` declares `DefaultWindowContainer` and hosts the HUD inside `PicoTheme`.
 - Planar window manifest keys in `AndroidManifest.xml`: `pico.spatial.windowcontainer.id=SlotwiseFieldHud`, `style=1`, `defaultsize=1280x720`, `resizetype=2`, `materialbackground=1`.
-- Floating panel: `Subwindow(placement = SubwindowPlacement.Right)` in `Main.kt`, rendering `SlaStatusPanel` from the shared `FieldHudViewModel`. The focus card shows the selected job's gate state, the next open gate action, the `WORK COMPLETE` state, and both SLA countdowns (frozen at the completion time for completed jobs).
+- Floating panel: `Subwindow(placement = SubwindowPlacement.Right)` in `Main.kt`, rendering `SlaStatusPanel` from the shared `FieldHudViewModel`. The focus card shows the selected job's gate state, the next open gate action, the `WORK COMPLETE` state, and both SLA countdowns (frozen at the completion time for completed jobs and labeled `STOPPED` in a neutral color).
 
-## Verification record (18 December 2026; tests re-run 22 December 2026)
+## Verification record (18 December 2026; tests re-run 23 December 2026)
 
-- `./gradlew testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL (re-run 22 December 2026).
-- 25 unit tests, 0 failures, 0 errors (13 tests on 18 December 2026; 7 Spatial SLA panel tests added 21 December 2026; 5 completion-workflow tests added 22 December 2026).
-- Debug APK: `app/build/outputs/apk/debug/app-debug.apk` (rebuilt 22 December 2026).
+- `./gradlew testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL (re-run 23 December 2026).
+- 26 unit tests, 0 failures, 0 errors (13 tests on 18 December 2026; 7 Spatial SLA panel tests added 21 December 2026; 5 completion-workflow tests added 22 December 2026; 1 stopped-clock display test added 23 December 2026).
+- Debug APK: `app/build/outputs/apk/debug/app-debug.apk` (rebuilt 23 December 2026).
 - `pico-cli project detect`: platform `spatial`, SDK `6.3.4`, `DefaultWindowContainer` id `SlotwiseFieldHud`.
 - Not verified: install and launch on a PICO headset or the PICO Emulator. The PICO Emulator reports `"platform": "unsupported"` in this Linux VM, and no headset is connected.
 

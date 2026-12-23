@@ -199,12 +199,14 @@ fun JobDetailSheet(
                 window = job.responseSla,
                 nowEpochMs = slaNowEpochMs,
                 overrunMinutes = job.overrunMinutes,
+                stopped = job.status == JobStatus.COMPLETED,
                 modifier = Modifier.weight(1f),
             )
             SlaClockCard(
                 window = job.restoreSla,
                 nowEpochMs = slaNowEpochMs,
                 overrunMinutes = job.overrunMinutes,
+                stopped = job.status == JobStatus.COMPLETED,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -413,10 +415,11 @@ private fun SlaClockCard(
     window: SlaWindow,
     nowEpochMs: Long,
     overrunMinutes: Int,
+    stopped: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val accent = slaAccentColor(window.dueAtEpochMs, nowEpochMs)
-    val countdown = slaCountdown(window.dueAtEpochMs, nowEpochMs)
+    val accent = slaAccentColor(window.dueAtEpochMs, nowEpochMs, stopped)
+    val countdown = slaCountdown(window.dueAtEpochMs, nowEpochMs, stopped)
     val shape = RoundedCornerShape(16.dp)
     val valueFontSize = if (countdown.value.length > 6) 18.sp else 23.sp
 

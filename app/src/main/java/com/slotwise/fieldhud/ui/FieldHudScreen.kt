@@ -681,12 +681,14 @@ private fun JobQueueCard(
                 window = job.responseSla,
                 nowEpochMs = state.slaNow(job),
                 overrunMinutes = job.overrunMinutes,
+                stopped = job.status == JobStatus.COMPLETED,
                 modifier = Modifier.weight(1f),
             )
             SlaMiniBadge(
                 window = job.restoreSla,
                 nowEpochMs = state.slaNow(job),
                 overrunMinutes = job.overrunMinutes,
+                stopped = job.status == JobStatus.COMPLETED,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -726,10 +728,11 @@ private fun SlaMiniBadge(
     window: SlaWindow,
     nowEpochMs: Long,
     overrunMinutes: Int,
+    stopped: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val accent = slaAccentColor(window.dueAtEpochMs, nowEpochMs)
-    val countdown = slaCountdown(window.dueAtEpochMs, nowEpochMs)
+    val accent = slaAccentColor(window.dueAtEpochMs, nowEpochMs, stopped)
+    val countdown = slaCountdown(window.dueAtEpochMs, nowEpochMs, stopped)
     val shape = RoundedCornerShape(13.dp)
 
     Column(

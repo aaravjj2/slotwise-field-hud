@@ -439,11 +439,13 @@ private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
             FocusSlaValue(
                 window = job.responseSla,
                 nowEpochMs = state.slaNow(job),
+                stopped = job.status == JobStatus.COMPLETED,
                 modifier = Modifier.weight(1f),
             )
             FocusSlaValue(
                 window = job.restoreSla,
                 nowEpochMs = state.slaNow(job),
+                stopped = job.status == JobStatus.COMPLETED,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -467,10 +469,11 @@ private fun FocusJobCard(state: FieldHudUiState, job: WorkOrder) {
 private fun FocusSlaValue(
     window: SlaWindow,
     nowEpochMs: Long,
+    stopped: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val accent = slaAccentColor(window.dueAtEpochMs, nowEpochMs)
-    val countdown = slaCountdown(window.dueAtEpochMs, nowEpochMs)
+    val accent = slaAccentColor(window.dueAtEpochMs, nowEpochMs, stopped)
+    val countdown = slaCountdown(window.dueAtEpochMs, nowEpochMs, stopped)
     Column(modifier = modifier) {
         Text(
             text = formatSlaWindowLabel(window.kind, window.windowMinutes),
