@@ -218,6 +218,8 @@ fun JobDetailSheet(
             accent = HudPalette.Lime,
         )
         Spacer(Modifier.height(8.dp))
+        NextActionCueCard(cue = nextActionCue(state, job))
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

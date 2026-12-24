@@ -118,6 +118,7 @@ fun FieldHudScreen(
                         state = state,
                         onSelectJob = { jobId -> viewModel.selectJob(jobId) },
                         onSelectFilter = { filter -> viewModel.setQueueFilter(filter) },
+                        showNextActionCue = false,
                         modifier = Modifier
                             .width(392.dp)
                             .fillMaxHeight(),
@@ -157,6 +158,7 @@ fun FieldHudScreen(
                         compactDetailOpen = true
                     },
                     onSelectFilter = { filter -> viewModel.setQueueFilter(filter) },
+                    showNextActionCue = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -465,6 +467,7 @@ private fun QueuePane(
     state: FieldHudUiState,
     onSelectJob: (String) -> Unit,
     onSelectFilter: (QueueFilter) -> Unit,
+    showNextActionCue: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -493,6 +496,13 @@ private fun QueuePane(
         Spacer(Modifier.height(10.dp))
         QueueFilterBar(state = state, onSelectFilter = onSelectFilter)
         Spacer(Modifier.height(10.dp))
+        if (showNextActionCue) {
+            val selectedJob = state.selectedJob
+            if (selectedJob != null) {
+                NextActionCueCard(cue = nextActionCue(state, selectedJob))
+                Spacer(Modifier.height(10.dp))
+            }
+        }
 
         if (state.visibleJobs.isEmpty()) {
             EmptyQueue(
