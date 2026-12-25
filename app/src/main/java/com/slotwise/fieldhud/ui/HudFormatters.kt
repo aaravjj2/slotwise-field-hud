@@ -1,5 +1,6 @@
 package com.slotwise.fieldhud.ui
 
+import com.slotwise.fieldhud.model.MILLIS_PER_MINUTE
 import com.slotwise.fieldhud.model.SlaKind
 import java.time.Instant
 import java.time.ZoneOffset
@@ -37,6 +38,13 @@ fun formatSlaWindowLabel(kind: SlaKind, windowMinutes: Int): String {
     return "$duration ${kind.name}"
 }
 
+/**
+ * Remaining time at or below this threshold turns the SLA clock warning yellow.
+ * [slaCountdown] uses the same threshold to label the clock `DUE SOON`, so the
+ * warning state never relies on color alone.
+ */
+const val SLA_DUE_SOON_MINUTES: Long = 30L
+
 fun slaCountdown(
     dueAtEpochMs: Long,
     nowEpochMs: Long,
@@ -46,7 +54,12 @@ fun slaCountdown(
     val countdown = when {
         remainingMs > 0L -> {
             val minutes = (remainingMs + 59_999L) / 60_000L
-            SlaCountdown(value = formatDurationMinutes(minutes), status = "LEFT", overdue = false)
+            val status = if (remainingMs <= SLA_DUE_SOON_MINUTES * MILLIS_PER_MINUTE) {
+                "DUE SOON"
+            } else {
+                "LEFT"
+            }
+            SlaCountdown(value = formatDurationMinutes(minutes), status = status, overdue = false)
         }
         remainingMs == 0L -> SlaCountdown(value = "0m", status = "DUE NOW", overdue = false)
         else -> {

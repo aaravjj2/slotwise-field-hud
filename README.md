@@ -36,6 +36,7 @@ The template was created with PICO Spatial SDK 6.3.4. Its Gradle configuration, 
 ## What is built
 
 - **Assigned job queue** sorted by SLA urgency (P1 Emergency, then P2 Urgent, then PM Routine; inside a tier, earliest response deadline first), with All / P1 / Safety Hold filters. Completed jobs move to the bottom of the queue.
+- **SLA text states**: every SLA badge and clock shows `LEFT`, `DUE SOON` (30 minutes or less remaining), `DUE NOW`, `OVERDUE`, or `STOPPED` next to the countdown. The due-soon warning uses the same threshold as the yellow warning color, so it carries a text label and does not rely on color alone.
 - **Synthetic Tuesday data**: six jobs for Tuesday, 16 June 2026, each with a 2-hour response and 4-hour restore SLA clock, an EPA Section 608 tier (Type II, Type III, or Universal), an optional June 2026 NFPA 70E two-person energized-panel flag, and required truck-stock SKUs.
 - **Van stock**: six synthetic SKUs with live IN VAN / MISSING state, including Carrier 2-pole 30A contactor `P282-0321` and Trane liquid-line filter drier `DHY01470`.
 - **Job detail**: a compact `NEXT ACTION` cue, dual SLA countdown badges, quick actions, pre-start compliance checklist, required truck-stock rows with per-SKU stock actions, and a dispatch notes log. The cue names the next step for the selected job (for example `Accept Job`, `Start Job`, `Complete Job`, or `Mark TXV-410-3T in van`) and says why the other workflow actions stay locked. It sits above Quick Actions in job detail and above the queue on compact screens.
@@ -143,10 +144,10 @@ If the executable bit is not set on your checkout, run `bash ./gradlew ...`.
 
 ## Verification status
 
-Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 24 December 2026):
+Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 25 December 2026):
 
 - `pico-cli project create --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar` succeeded with PICO CLI 1.0.0 and created a template pinned to Spatial SDK 6.3.4.
-- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **31 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 36 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
+- `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **32 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 36 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
 - The merged manifest and built APK contain the `.platform.SpatialApplication` application class, the `.platform.LaunchActivity` launcher, all `pico.spatial.windowcontainer.*` planar window entries (`SlotwiseFieldHud`, `1280x720`, style `1`, resize type `2`), and the `icon.3d.list` / `icon.sdf.list` spatial icon metadata.
 - `pico-cli project detect` recognizes the project as platform `spatial`, SDK `6.3.4`, with a `DefaultWindowContainer` with id `SlotwiseFieldHud` sourced from `Main.kt` and `AndroidManifest.xml`.
 
@@ -154,6 +155,7 @@ Not verified in this environment:
 
 - **Install and launch on a PICO headset or PICO Emulator.** No headset is connected, and the PICO Emulator is not supported in this Linux cloud VM (`pico-cli emulator doctor` reports `"platform": "unsupported"`). `pico-cli app install` and `pico-cli app launch com.slotwise.fieldhud` were therefore not run.
 - **On-device spatial behavior and visuals**: the planar window rendering, the right-side SLA `Subwindow`, the material background, PICO's modified Compose rendering of the Material 3 HUD, headset input, and window resizing still need emulator or device verification.
+- **Screen-reader and on-device accessibility behavior**: not tested with TalkBack or on a headset or emulator. The accessibility audit was a code review of status text labels, 48dp touch targets, and the close-button content description; the `DUE SOON` SLA label is covered by a unit test.
 - **Release build and signing** (only the debug APK was built).
 
 ## Notes

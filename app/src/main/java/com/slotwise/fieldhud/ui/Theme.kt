@@ -217,7 +217,7 @@ fun slaAccentColor(dueAtEpochMs: Long, nowEpochMs: Long, stopped: Boolean = fals
     val remainingMs = dueAtEpochMs - nowEpochMs
     return when {
         remainingMs <= 0L -> HudPalette.Emergency
-        remainingMs <= 30L * MILLIS_PER_MINUTE -> HudPalette.Safety
+        remainingMs <= SLA_DUE_SOON_MINUTES * MILLIS_PER_MINUTE -> HudPalette.Safety
         else -> HudPalette.Cyan
     }
 }
