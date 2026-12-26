@@ -23,13 +23,14 @@ This project is a PICO Spatial SDK app (Track A · Android / Kotlin), not a plai
 - Planar window manifest keys in `AndroidManifest.xml`: `pico.spatial.windowcontainer.id=SlotwiseFieldHud`, `style=1`, `defaultsize=1280x720`, `resizetype=2`, `materialbackground=1`.
 - Floating panel: `Subwindow(placement = SubwindowPlacement.Right)` in `Main.kt`, rendering `SlaStatusPanel` from the shared `FieldHudViewModel`. The focus card shows the selected job's gate state, the next open gate action, the `WORK COMPLETE` state, and both SLA countdowns (frozen at the completion time for completed jobs and labeled `STOPPED` in a neutral color).
 
-## Verification record (18 December 2026; tests re-run 25 December 2026)
+## Verification record (18 December 2026; tests re-run 26 December 2026)
 
-- `./gradlew testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL (re-run 25 December 2026).
+- `./gradlew testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL (re-run 26 December 2026).
 - 32 unit tests, 0 failures, 0 errors (13 tests on 18 December 2026; 7 Spatial SLA panel tests added 21 December 2026; 5 completion-workflow tests added 22 December 2026; 1 stopped-clock display test added 23 December 2026; 5 next-action cue tests added 24 December 2026; 1 due-soon SLA text-label test added 25 December 2026).
-- Debug APK: `app/build/outputs/apk/debug/app-debug.apk` (rebuilt 25 December 2026).
+- 26 December 2026: added `docs/DEMO_WALKTHROUGH.md`, a five-minute judge walkthrough for the six sample jobs. No code or test changes; the 32 unit tests were re-run.
+- Debug APK: `app/build/outputs/apk/debug/app-debug.apk` (rebuilt 26 December 2026).
 - `pico-cli project detect`: platform `spatial`, SDK `6.3.4`, `DefaultWindowContainer` id `SlotwiseFieldHud`.
-- Not verified: install and launch on a PICO headset or the PICO Emulator. The PICO Emulator reports `"platform": "unsupported"` in this Linux VM, and no headset is connected.
+- Not verified: install and launch on a PICO headset or the PICO Emulator, and the `docs/DEMO_WALKTHROUGH.md` tap route on a device. The PICO Emulator reports `"platform": "unsupported"` in this Linux VM, and no headset is connected.
 
 ## References
 

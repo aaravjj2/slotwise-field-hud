@@ -78,6 +78,8 @@ app/src/test/java/com/slotwise/fieldhud/ui/SlaStatusPanelTest.kt
 app/src/test/java/com/slotwise/fieldhud/model/WorkOrderModelsTest.kt
 app/src/main/AndroidManifest.xml   # Planar WindowContainer metadata
 gradle/libs.versions.toml          # PICO Spatial SDK 6.3.4 version catalog
+docs/PICO_INTEGRATION.md           # PICO Spatial SDK wiring and verification record
+docs/DEMO_WALKTHROUGH.md           # Five-minute judge walkthrough for the six sample jobs
 ```
 
 - `WorkOrderModels.kt`: immutable enums and data classes, urgency comparator, safety-hold and start-gate rules.
@@ -130,6 +132,8 @@ Launch the app:
 pico-cli app launch com.slotwise.fieldhud
 ```
 
+For a five-minute judge walkthrough that maps all six sample jobs to their gate state and the taps that clear each one, see [docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md).
+
 Prepare a target first if needed:
 
 ```bash
@@ -144,7 +148,7 @@ If the executable bit is not set on your checkout, run `bash ./gradlew ...`.
 
 ## Verification status
 
-Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 25 December 2026):
+Verified in this environment (Linux cloud VM, 18 December 2026; tests and debug build re-run 26 December 2026):
 
 - `pico-cli project create --sdk-type spatial --name SlotwiseFieldHUD --package com.slotwise.fieldhud --template planar` succeeded with PICO CLI 1.0.0 and created a template pinned to Spatial SDK 6.3.4.
 - `./gradlew testDebugUnitTest assembleDebug`: **BUILD SUCCESSFUL**; all **32 unit tests pass** (0 failures, 0 errors) and `app/build/outputs/apk/debug/app-debug.apk` (about 36 MB) is built. Dependency resolution uses PICO Spatial SDK `6.3.4` with PICO's modified Compose UI/foundation `2.2.3`, Compose runtime `1.10.4`, and Material 3 `1.4.0`.
@@ -156,6 +160,7 @@ Not verified in this environment:
 - **Install and launch on a PICO headset or PICO Emulator.** No headset is connected, and the PICO Emulator is not supported in this Linux cloud VM (`pico-cli emulator doctor` reports `"platform": "unsupported"`). `pico-cli app install` and `pico-cli app launch com.slotwise.fieldhud` were therefore not run.
 - **On-device spatial behavior and visuals**: the planar window rendering, the right-side SLA `Subwindow`, the material background, PICO's modified Compose rendering of the Material 3 HUD, headset input, and window resizing still need emulator or device verification.
 - **Screen-reader and on-device accessibility behavior**: not tested with TalkBack or on a headset or emulator. The accessibility audit was a code review of status text labels, 48dp touch targets, and the close-button content description; the `DUE SOON` SLA label is covered by a unit test.
+- **Judge walkthrough on a device or emulator**: the tap sequence and expected results in [docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md) were traced from the Compose UI, ViewModel rules, and unit tests; the route was not executed on a headset or emulator in this environment.
 - **Release build and signing** (only the debug APK was built).
 
 ## Notes
